@@ -1,0 +1,54 @@
+# Gamenet Manager Pro (Tauri) - Windows build + release.
+# Every push to main compiles (guard). A pushed v* tag builds the NSIS
+# installer and publishes it as a GitHub Release, like the Electron repo.
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Tauri compiles ~500 crates; caching makes later runs minutes faster.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install JS deps
+        run: npm install
+
+      # Guard build on plain pushes to main (no release).
+      - name: Build (no release)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: --config '{"build":{"frontendDist":"../ui"}}'
+
+      # Tagged push -> build the installer and publish the Release.
+      - name: Build + Release
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Gamenet Manager Pro ${{ github.ref_name }} (Tauri)'
+          releaseBody: 'Gaming center management: stations, sessions, billing, SMS, POS and LAN agents. Tauri build: ~25x smaller installer than the Electron build.'
+          releaseDraft: false
+          prerelease: false
