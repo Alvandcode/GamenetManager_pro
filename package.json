@@ -1,0 +1,14 @@
+{
+  "name": "gamenet-manager-tauri",
+  "version": "1.11.0",
+  "private": true,
+  "description": "Gamenet Manager Pro - Tauri build (same UI as the Electron app, Rust core)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
