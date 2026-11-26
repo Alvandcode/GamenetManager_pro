@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
 use tauri::Manager;
 
@@ -379,7 +379,7 @@ fn permanent_macs() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let nets = Networks::new_with_refreshed_list();
     for (_name, data) in &nets {
-        let mac = data.mac_address().address().to_lowercase();
+        let mac = data.mac_address().to_string().to_lowercase();
         if mac.is_empty() || mac == "00:00:00:00:00:00" || is_transient_mac(&mac) {
             continue;
         }
@@ -611,9 +611,9 @@ pub async fn sms_send(opts: Value) -> Result<Value, Value> {
         }
     }
 
-    let path = match u.path_and_query() {
-        Some(pq) => pq.as_str().to_string(),
-        None => "/".to_string(),
+    let path = match u.query() {
+        Some(q) => format!("{}?{}", u.path(), q),
+        None => u.path().to_string(),
     };
     /* rebuild the authority so an explicit :port in the gateway URL is kept
      * (the pinned address uses the same port) */
@@ -828,17 +828,16 @@ mod dpapi {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
     use windows::Win32::Security::Cryptography::{
-        CryptProtectData, CryptUnprotectData, CRYPTOAPI_BLOB, CRYPTPROTECT_UI_FORBIDDEN,
+        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
-    use windows::Win32::System::Memory;
 
     pub fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
         unsafe {
-            let input = CRYPTOAPI_BLOB {
+            let input = CRYPT_INTEGER_BLOB {
                 cbData: plain.len() as u32,
                 pbData: plain.as_ptr() as *mut u8,
             };
-            let mut out = CRYPTOAPI_BLOB {
+            let mut out = CRYPT_INTEGER_BLOB {
                 cbData: 0,
                 pbData: std::ptr::null_mut(),
             };
@@ -853,18 +852,18 @@ mod dpapi {
             )
             .map_err(|e| format!("DPAPI encrypt failed: {e}"))?;
             let data = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-            let _ = LocalFree(Some(HLOCAL(out.pbData.cast())));
+            let _ = LocalFree(HLOCAL(out.pbData.cast()));
             Ok(data)
         }
     }
 
     pub fn unprotect(blob: &[u8]) -> Result<Vec<u8>, String> {
         unsafe {
-            let input = CRYPTOAPI_BLOB {
+            let input = CRYPT_INTEGER_BLOB {
                 cbData: blob.len() as u32,
                 pbData: blob.as_ptr() as *mut u8,
             };
-            let mut out = CRYPTOAPI_BLOB {
+            let mut out = CRYPT_INTEGER_BLOB {
                 cbData: 0,
                 pbData: std::ptr::null_mut(),
             };
@@ -873,12 +872,13 @@ mod dpapi {
                 None,
                 None,
                 None,
+                None,
                 CRYPTPROTECT_UI_FORBIDDEN,
                 &mut out,
             )
             .map_err(|e| format!("DPAPI decrypt failed: {e}"))?;
             let data = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-            let _ = LocalFree(Some(HLOCAL(out.pbData.cast())));
+            let _ = LocalFree(HLOCAL(out.pbData.cast()));
             Ok(data)
         }
     }
