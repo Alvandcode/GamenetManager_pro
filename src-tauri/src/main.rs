@@ -24,6 +24,20 @@ fn run() {
         /* restore/save window bounds (was saveWindowState() + loadWindowState()) */
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
+        /* Emergency recovery: `gamenet-manager.exe --recover-admin` clears the
+         * operator credentials + login lockout on the NEXT page load, so an
+         * operator who forgot their password can log in again with the default
+         * admin/1234 (rotation flow then forces a real password). Shop data is
+         * NOT touched - only the three auth keys. */
+        .on_page_load(|webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished
+                && std::env::args().any(|a| a == "--recover-admin")
+            {
+                let _ = webview.eval(
+                    "try{['alvand_operators','alvand_currentOperator','alvand_loginLock'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{sessionStorage.clear()}catch(e){}}catch(e){}",
+                );
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::backup_write,
             commands::backup_read,
