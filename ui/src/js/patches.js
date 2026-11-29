@@ -247,6 +247,7 @@ window.__rotationPending = window.__rotationPending || null;
         err.textContent = 'نام کاربری یا رمز اشتباه' +
           (left > 0 ? (' — ' + left + ' فاصله تا قفل') : '');
         err.style.display = 'block';
+        shakeLoginCard();
         return;
       }
       clearFailures(u);
@@ -517,6 +518,17 @@ window.__rotationPending = window.__rotationPending || null;
       if (cv && window.APP_VERSION) cv.textContent = window.APP_VERSION;
     } catch (_) {}
   }
+  // Visual feedback for a rejected login: brief horizontal shake of the card.
+  function shakeLoginCard() {
+    try {
+      var card = document.querySelector('#loginOverlay .glass');
+      if (!card) return;
+      card.classList.remove('shake');
+      void card.offsetWidth; // restart the animation
+      card.classList.add('shake');
+    } catch (_) {}
+  }
+
   try {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 1200); });
     else setTimeout(boot, 1200);

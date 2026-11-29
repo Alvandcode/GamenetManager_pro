@@ -6251,10 +6251,48 @@
         }
     });
 
+    // ===== UX hardening: login form, Esc-to-close =====
+    (function setupLoginUX(){
+        const form=document.getElementById('loginForm');
+        if(form){
+            form.addEventListener('submit', function(e){
+                e.preventDefault();
+                try{ doLogin(); }catch(err){ console.warn('login failed', err); }
+                return false;
+            });
+            const pass=document.getElementById('loginPass'), tg=document.getElementById('passToggle');
+            if(pass && tg) tg.addEventListener('click', function(){
+                const show=pass.type==='password';
+                pass.type=show?'text':'password';
+                tg.textContent=show?'🙈':'👁';
+                try{ pass.focus(); }catch(e){}
+            });
+        }
+        const lu=document.getElementById('loginUser');
+        if(lu) setTimeout(function(){ try{ lu.focus(); }catch(e){} }, 80);
+    })();
+
+    // Global Esc closes the topmost open modal.
+    // Exception: the operator modal during forced password rotation cannot be
+    // cancelled - closing it used to strand the operator behind the login
+    // overlay with no credentials.
+    document.addEventListener('keydown', function(e){
+        if(e.key!=='Escape') return;
+        const open=Array.prototype.slice.call(document.querySelectorAll('.modal-overlay.show'));
+        if(!open.length) return;
+        const top=open[open.length-1];
+        if(top.id==='operatorModal' && window.__rotationPending) return;
+        if(top.id && typeof closeModal==='function') closeModal(top.id);
+        else top.classList.remove('show');
+    });
+
     // Close modals on overlay click
     document.querySelectorAll('.modal-overlay').forEach(el=>{
         el.addEventListener('click', (e)=>{
             if(e.target!==el) return;
+            // Same rotation guard as Esc: the credentials modal must stay open
+            // until a real password is saved.
+            if(el.id==='operatorModal' && window.__rotationPending) return;
             // Use closeModal() when available: it releases an applied coupon,
             // clears pendingPayment and stops the timer alarm. Plain
             // classList.remove('show') bypassed all of those side effects.
