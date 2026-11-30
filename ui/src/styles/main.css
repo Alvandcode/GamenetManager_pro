@@ -1104,7 +1104,7 @@ body.theme-roshan, body.theme-arctic {
    Additive-only layer: preserves existing markup, IDs, handlers,
    dialogs, storage contracts and all business logic.
    ========================================================== */
-:root {
+:root:has(body:not(.theme-roshan):not(.theme-arctic)) {
   --app-bg: radial-gradient(1200px 700px at 12% -10%, rgba(0,210,230,.12), transparent 60%),
             radial-gradient(900px 600px at 95% 0%, rgba(212,245,66,.08), transparent 55%),
             linear-gradient(145deg, #080f1c 0%, #0b1423 52%, #101a2b 100%);
